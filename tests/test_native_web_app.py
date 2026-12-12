@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 import urllib.error
 import urllib.parse
@@ -13,6 +14,7 @@ import numpy as np
 import pytest
 
 import particle_web_app
+from particle_detection_core import analyze_image_bytes
 from particle_web_app import ParticleHandler
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -126,10 +128,51 @@ def test_local_image_endpoint_cannot_read_arbitrary_files(server_url: str) -> No
     assert error.value.code == 404
 
 
-def test_static_assets_have_fixed_content_types(server_url: str) -> None:
+def test_static_assets_have_fixed_content_types(
+    server_url: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert particle_web_app.STATIC_DIR == PROJECT_ROOT / "dist" / "native"
+    (tmp_path / "styles.css").write_text(":root {}", encoding="utf-8")
+    assets = particle_web_app.load_static_assets(tmp_path)
+    monkeypatch.setattr(particle_web_app, "STATIC_ASSETS", assets)
     with urllib.request.urlopen(f"{server_url}/styles.css") as response:
         assert response.headers["Content-Type"] == "text/css; charset=utf-8"
         assert response.read().startswith(b":root")
+
+
+def test_native_matches_core_for_recognition_matrix(server_url: str) -> None:
+    fixture = PROJECT_ROOT / "tests/fixtures/generated/mixed-droplet-emulsion-1024.jpg"
+    baseline = json.loads(fixture.with_suffix(".baseline.json").read_text(encoding="utf-8"))
+    image = fixture.read_bytes()
+    for case in baseline["cases"]:
+        options = case["parameters"].copy()
+        calibration = float(options.pop("micronsPerPixel"))
+        options["scalePx"] = float(options["scaleUm"]) / calibration
+        options["minDiameterUm"] = options.pop("minDiameter")
+        options["maxDiameterUm"] = options.pop("maxDiameter")
+        options["contrast"] = options.pop("contrastMode")
+        query = urllib.parse.urlencode(options)
+        with urllib.request.urlopen(f"{server_url}/api/analyze?{query}", data=image) as response:
+            result = json.load(response)
+        assert result == analyze_image_bytes(image, options), case["id"]
+        assert abs(result["micronsPerPx"] - calibration) <= 1e-9
+        assert len(result["particles"]) == len(case["particles"]), case["id"]
+        for actual, expected in zip(result["particles"], case["particles"], strict=True):
+            context = (case["id"], expected["particleId"])
+            assert math.hypot(
+                actual["x"] - float(expected["centerXPx"]),
+                actual["y"] - float(expected["centerYPx"]),
+            ) <= 2, context
+            assert abs(actual["r"] - float(expected["radiusPx"])) <= 2, context
+            assert actual["includedInDistribution"] == expected["includedInDistribution"], context
+
+
+def test_native_rejects_reversed_thresholds(server_url: str) -> None:
+    query = "scalePx=100&edgeThresholdLow=100&edgeThresholdHigh=90"
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(f"{server_url}/api/analyze?{query}", data=image_bytes())
+    assert error.value.code == 400
+    assert "threshold" in json.load(error.value)["error"].lower()
 
 
 def test_initial_document_has_critical_styles_before_external_css() -> None:

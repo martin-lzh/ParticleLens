@@ -12,7 +12,7 @@ import webbrowser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
-from particle_web_app import ParticleHandler
+from particle_web_app import STATIC_ASSETS, ParticleHandler
 
 HOST = "127.0.0.1"
 
@@ -43,6 +43,15 @@ def run_self_test() -> int:
             payload = json.load(response)
         if payload != {"status": "ok", "version": "0.3.2", "detector": "native"}:
             raise RuntimeError(f"Unexpected health response: {payload}")
+        with urllib.request.urlopen(url, timeout=10) as response:
+            document = response.read().decode("utf-8")
+        for suffix in (".js", ".css"):
+            if not any(
+                route.startswith("/assets/") and route.endswith(suffix)
+                and f'".{route}"' in document and asset.data
+                for route, asset in STATIC_ASSETS.items()
+            ):
+                raise RuntimeError(f"Missing native frontend bundle: {suffix}")
         print("ParticleLens self-test passed.", flush=True)
         return 0
     finally:
