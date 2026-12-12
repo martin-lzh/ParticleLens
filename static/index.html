@@ -214,11 +214,11 @@
 
           <canvas id="imageCanvas" tabindex="0" aria-label="Image editing canvas" aria-describedby="canvasGestureHint" data-i18n-aria="canvas.aria"></canvas>
 
-          <div class="mobile-canvas-status" aria-hidden="true">
+          <button id="mobileScaleButton" type="button" class="mobile-canvas-status" aria-controls="leftPanel" data-i18n-title="mobile.setScale" title="Set scale">
             <span class="mobile-live-dot"></span>
             <span data-i18n="mobile.live">Live</span>
-            <span id="mobileScaleReadout">— µm/px</span>
-          </div>
+            <span id="mobileScaleReadout">Set scale</span>
+          </button>
 
           <button
             id="mobileOriginalPreview"
@@ -429,7 +429,7 @@
                     <span id="micronsPerPixelInfoText" class="info-tooltip" role="tooltip" data-i18n="labels.micronsPerPixelNoImageInfo">Open an image before editing this value.</span>
                   </span>
                 </div>
-                <input id="micronsPerPixel" type="number" min="0.000001" step="any" value="0.625" />
+                <input id="micronsPerPixel" type="number" min="0.000001" step="any" aria-describedby="detectRequirement" />
                 <button id="removeScaleLine" class="remove-scale-line" type="button" hidden>
                   <i data-lucide="x" aria-hidden="true"></i>
                   <span data-i18n="buttons.removeScaleLine">Remove drawn scale bar</span>
@@ -631,7 +631,7 @@
               <div><dt data-i18n="stats.mean">Mean diameter</dt><dd id="meanStat">-</dd></div>
               <div><dt data-i18n="stats.median">Median</dt><dd id="medianStat">-</dd></div>
               <div><dt data-i18n="stats.range">Range</dt><dd id="rangeStat">-</dd></div>
-              <div class="mobile-visible-stat"><dt data-i18n="mobile.visibleArea">Visible area</dt><dd>&gt; 50%</dd></div>
+              <div class="mobile-visible-stat"><dt data-i18n="mobile.visibleArea">Visible area</dt><dd>≥ 50%</dd></div>
             </dl>
           </section>
 
@@ -696,7 +696,7 @@
           <section id="rightPanelExport" class="right-tab-panel" data-right-panel="export" role="tabpanel" aria-labelledby="rightTabExport" hidden>
             <div class="control-group first">
               <h2 data-i18n="groups.export">Export</h2>
-              <p class="section-description" data-i18n="export.description">Save corrected measurements, the annotated image, or both.</p>
+              <p id="exportDescription" class="section-description" data-i18n="export.description">Save corrected measurements, the annotated image, or both.</p>
               <label>
                 <span data-i18n="labels.labelLimit">Image label count</span>
                 <input id="labelLimit" type="number" min="0" step="1" value="80" />

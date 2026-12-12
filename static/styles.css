@@ -153,6 +153,12 @@
     backdrop-filter: blur(12px);
   }
 
+  .mobile-canvas-status:enabled #mobileScaleReadout {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   .mobile-live-dot {
     width: 9px;
     height: 9px;

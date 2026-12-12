@@ -138,7 +138,9 @@ async function uploadAndDetect(page) {
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("synthetic.bmp");
-  await expect(page.locator("#micronsPerPixel")).toHaveValue("0.625");
+  await expect(page.locator("#micronsPerPixel")).toHaveValue("");
+  await expect(page.locator("#runDetect")).toBeDisabled();
+  await page.locator("#micronsPerPixel").fill("0.625");
   await expect(page.locator("#micronsPerPixelInfo")).toBeHidden();
   await expect(page.locator("#runDetect")).toBeEnabled();
 
@@ -556,6 +558,7 @@ test("opens images from the canvas and warns before replacing current work", asy
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("first.bmp");
+  await page.locator("#micronsPerPixel").fill("0.5");
   await expect(page.locator("#imageAction")).toHaveText("Upload a new image");
   await page.locator("#brightness").evaluate((input) => {
     input.value = "40";
@@ -578,6 +581,8 @@ test("opens images from the canvas and warns before replacing current work", asy
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("replacement.bmp");
+  await expect(page.locator("#micronsPerPixel")).toHaveValue("");
+  await expect(page.locator("#runDetect")).toBeDisabled();
   await expect(page.locator("#brightness")).toHaveValue("0");
   await expect(page.locator("#contrastAdjustment")).toHaveValue("0");
   await expect(page.locator("#gamma")).toHaveValue("1");
@@ -1043,7 +1048,7 @@ test("uses the canvas-first mobile workspace, collapsible tuning drawer, and hol
   await page.locator("#sensitivity").fill("0.7");
   await page.locator("#minDiameter").fill("15");
   await page.locator("#maxDiameter").fill("80");
-  await expect(page.locator("#micronsPerPixel")).toHaveValue("0.625");
+  await page.locator("#micronsPerPixel").fill("0.625");
   await expect(page.locator("#runDetect")).toBeEnabled();
   await page.locator("#mobileSettingsBack").click();
   await expect(page.locator("#leftToggle")).toHaveAttribute("aria-expanded", "false");
@@ -1130,6 +1135,13 @@ test("keeps the complete mobile workflow usable in an iPhone SE viewport", async
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("synthetic.bmp");
+
+  await expect(page.locator("#mobileRunDetect")).toBeDisabled();
+  await page.locator("#mobileScaleButton").click();
+  await expect(page.locator("#micronsPerPixel")).toBeFocused();
+  await page.locator("#micronsPerPixel").fill("0.625");
+  await page.locator("#mobileSettingsBack").click();
+  await expect(page.locator("#mobileRunDetect")).toBeEnabled();
 
   for (const parameter of ["brightness", "contrast", "gamma", "sensitivity", "diameter"]) {
     await page.locator(`[data-mobile-parameter='${parameter}']`).click();
