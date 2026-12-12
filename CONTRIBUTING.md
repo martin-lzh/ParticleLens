@@ -44,6 +44,8 @@ uv run ruff check .
 uv run pytest -q
 npm run lint
 npm test
+npm run build:native
+npm run test:launch
 npm run build:web
 npm run test:e2e
 ```

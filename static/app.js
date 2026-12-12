@@ -48,7 +48,6 @@ const compactLayout = window.matchMedia(
   "(max-width: 820px), (max-width: 900px) and (max-height: 560px)",
 );
 const toolbarPositions = new Set(["left", "right", "top", "bottom"]);
-const defaultMicronsPerPixel = 0.625;
 const savedToolbarPosition = localStorage.getItem("particleLensToolbarPosition");
 const savedLanguage =
   localStorage.getItem("particleLensLang") || localStorage.getItem("particleAnnotatorLang");
@@ -85,7 +84,6 @@ const state = {
   image: null,
   imageName: "",
   imageBytes: null,
-  imageObjectUrl: "",
   previewImage: null,
   previewObjectUrl: "",
   detector: null,
@@ -94,8 +92,7 @@ const state = {
   mode: "select",
   drag: null,
   scaleLine: null,
-  micronsPerPx: defaultMicronsPerPixel,
-  scaleSource: "direct",
+  micronsPerPx: null,
   nextId: 1,
   view: {
     zoom: 1,
@@ -129,9 +126,12 @@ const activePointers = new Map();
 let pinchGesture = null;
 let panelResizeDrag = null;
 let pendingImageFile = null;
+let loadingImage = null;
+let activeDetection = null;
 let replacementAuthorized = false;
 let plotlyApi = null;
 let plotlyPromise = null;
+let paretoGeneration = 0;
 let previewSourceBytes = null;
 let previewTimer = null;
 let previewInFlight = false;
@@ -185,6 +185,7 @@ const els = {
   mobileRunDetect: document.getElementById("mobileRunDetect"),
   mobileOriginalPreview: document.getElementById("mobileOriginalPreview"),
   mobileScaleReadout: document.getElementById("mobileScaleReadout"),
+  mobileScaleButton: document.getElementById("mobileScaleButton"),
   mobileAnalysisBack: document.getElementById("mobileAnalysisBack"),
   mobileSettingsBack: document.getElementById("mobileSettingsBack"),
   mobileAnalysisLanguage: document.getElementById("mobileAnalysisLanguage"),
@@ -245,6 +246,7 @@ const els = {
   previewStatus: document.getElementById("previewStatus"),
   labelLimit: document.getElementById("labelLimit"),
   exportCsv: document.getElementById("exportCsv"),
+  exportDescription: document.getElementById("exportDescription"),
   exportPng: document.getElementById("exportPng"),
   exportAll: document.getElementById("exportAll"),
   exportSelection: document.getElementById("exportSelection"),
@@ -325,6 +327,7 @@ const messages = {
     "nav.resizeDataPanel": "调整分析与导出面板宽度",
     "nav.languageToggle": "切换到 English",
     "mobile.live": "实时",
+    "mobile.setScale": "设置比例尺",
     "mobile.tuningAria": "图像调节控件",
     "mobile.parameterAria": "图像参数",
     "mobile.collapseTuning": "收起图像调节控件",
@@ -530,6 +533,7 @@ const messages = {
     "pareto.yFrequency": "颗粒数",
     "pareto.yCumulative": "累计百分比",
     "export.description": "保存校正后的数据、标注图或同时保存两者。",
+    "export.uncalibrated": "尚未设置比例尺。CSV 将保留像素数据，微米数值留空。",
     "export.imageContents": "标注图内容",
     "export.contentsInfoAria": "说明导出图片中的可选元件",
     "export.contentsInfoTitle": "可选图片标注",
@@ -595,6 +599,7 @@ const messages = {
     "nav.resizeDataPanel": "Resize analysis and export panel",
     "nav.languageToggle": "Switch to Chinese",
     "mobile.live": "Live",
+    "mobile.setScale": "Set scale",
     "mobile.tuningAria": "Image tuning controls",
     "mobile.parameterAria": "Image parameters",
     "mobile.collapseTuning": "Collapse image tuning controls",
@@ -800,6 +805,7 @@ const messages = {
     "pareto.yFrequency": "Particles",
     "pareto.yCumulative": "Cumulative percentage",
     "export.description": "Save corrected measurements, the annotated image, or both.",
+    "export.uncalibrated": "Scale not set. CSV exports keep pixel measurements and leave micrometer values blank.",
     "export.imageContents": "Image contents",
     "export.contentsInfoAria": "Explain optional exported image elements",
     "export.contentsInfoTitle": "Optional image annotations",
@@ -991,9 +997,10 @@ function syncMobileControls() {
   els.mobileFitView.disabled = !hasImage;
   els.mobileOriginalPreview.disabled = !hasImage;
   els.mobileRunDetect.disabled = els.runDetect.disabled;
+  els.mobileScaleButton.disabled = !hasImage;
   els.mobileScaleReadout.textContent = state.micronsPerPx
     ? `${state.micronsPerPx.toFixed(4)} ${t("unit.umPerPx")}`
-    : t("scale.unset");
+    : t(hasImage ? "mobile.setScale" : "scale.unset");
 }
 
 function mobileDrawerCollapsedOffset() {
@@ -1090,8 +1097,16 @@ function setOriginalPreview(active) {
   draw();
 }
 
+function discardPendingDetection() {
+  if (!activeDetection) return;
+  activeDetection = null;
+  setStatus("status.dirty");
+  updateQuickToolbar();
+}
+
 function markDetectionSettingsChanged() {
-  if (state.statusKey === "status.success" || state.statusKey === "status.dirty") {
+  discardPendingDetection();
+  if (state.statusKey === "status.success") {
     setStatus("status.dirty");
   }
 }
@@ -1129,13 +1144,20 @@ function imageFromPngBytes(imageBytes) {
   });
 }
 
-function canvasBlob(canvas, type = "image/png") {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Could not create the image preview."));
-    }, type);
-  });
+async function canvasBlob(canvas) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (blob) return blob;
+
+  // Safari can return null from the asynchronous encoder on a populated canvas.
+  const url = canvas.toDataURL("image/png");
+  const prefix = "data:image/png;base64,";
+  if (!url.startsWith(prefix) || url.length === prefix.length) {
+    throw new Error(`Could not encode the ${canvas.width} × ${canvas.height} image as PNG.`);
+  }
+  const binary = atob(url.slice(prefix.length));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: "image/png" });
 }
 
 async function createPreviewSource(image) {
@@ -1177,7 +1199,7 @@ async function renderPendingPreview() {
       imageAdjustmentOptions(),
     );
     const rendered = await imageFromPngBytes(renderedBytes);
-    if (state.image !== sourceImage) {
+    if (state.image !== sourceImage || generation !== previewGeneration) {
       URL.revokeObjectURL(rendered.url);
       return;
     }
@@ -1494,38 +1516,32 @@ function distributionParticles() {
 }
 
 function diameterUm(particle) {
-  return state.micronsPerPx ? 2 * particle.r * state.micronsPerPx : 0;
+  return state.micronsPerPx ? 2 * particle.r * state.micronsPerPx : null;
 }
 
 function radiusMicrons(particle) {
-  return state.micronsPerPx ? particle.r * state.micronsPerPx : 0;
+  return state.micronsPerPx ? particle.r * state.micronsPerPx : null;
 }
 
-function draw(targetCtx = ctx, options = {}) {
-  const canvas = targetCtx.canvas;
-  targetCtx.clearRect(0, 0, canvas.width, canvas.height);
-  targetCtx.fillStyle = options.export
-    ? options.exportPaddingColor || "#ffffff"
-    : "#0b0d0f";
-  targetCtx.fillRect(0, 0, canvas.width, canvas.height);
+function draw() {
+  const canvas = ctx.canvas;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#0b0d0f";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (!state.image) return;
 
-  const exportPadding = options.exportPadding || 0;
-  const t = options.export
-    ? { scale: 1, ox: exportPadding, oy: exportPadding }
-    : fitTransform();
-  const baseImage = options.image
-    || (state.ui.showOriginal ? state.image : state.previewImage || state.image);
-
-  targetCtx.drawImage(
-    baseImage,
+  const t = fitTransform();
+  ctx.drawImage(
+    state.ui.showOriginal ? state.image : state.previewImage || state.image,
     t.ox,
     t.oy,
     state.image.naturalWidth * t.scale,
     state.image.naturalHeight * t.scale
   );
+  drawAnnotations(ctx, t);
+}
 
-
+function drawAnnotations(targetCtx, t, options = {}) {
   const sorted = activeParticles()
     .filter(includedInDistribution)
     .sort((a, b) => b.r - a.r);
@@ -1537,7 +1553,7 @@ function draw(targetCtx = ctx, options = {}) {
     drawParticle(targetCtx, particle, t, labelIds.has(particle.id), false, showSelection);
   }
 
-  if (state.drag?.kind === "diameter") {
+  if (!options.export && state.drag?.kind === "diameter") {
     const preview = circleFromDiameterDrag(state.drag);
     drawParticle(
       targetCtx,
@@ -1733,7 +1749,7 @@ function updateStats() {
   }
 
   if (state.micronsPerPx) {
-    const sourceKey = state.scaleSource === "line" ? "scale.sourceLine" : "scale.sourceDirect";
+    const sourceKey = state.scaleLine ? "scale.sourceLine" : "scale.sourceDirect";
     els.scaleReadout.textContent =
       `${state.micronsPerPx.toFixed(4)} ${t("unit.umPerPx")} · ${t(sourceKey)}`;
     els.scaleReadout.dataset.micronsPerPx = String(state.micronsPerPx);
@@ -1743,6 +1759,9 @@ function updateStats() {
   }
 
   els.detectRequirement.hidden = Boolean(state.micronsPerPx);
+  els.exportDescription.textContent = t(
+    state.image && !state.micronsPerPx ? "export.uncalibrated" : "export.description",
+  );
   syncScaleInputState();
   renderTable();
   renderPareto(values);
@@ -2024,6 +2043,7 @@ function renderScaleLegend() {
 }
 
 async function renderPareto(inputValues = null) {
+  const generation = ++paretoGeneration;
   const values = inputValues ||
     distributionParticles().map(diameterUm).filter((value) => value > 0).sort((a, b) => a - b);
   const series = paretoSeries(values);
@@ -2040,6 +2060,7 @@ async function renderPareto(inputValues = null) {
   }
 
   const Plotly = await loadPlotly();
+  if (generation !== paretoGeneration) return;
   if (els.paretoPlot.classList.contains("is-empty")) els.paretoPlot.textContent = "";
   els.paretoPlot.classList.remove("is-empty");
   Plotly.react(els.paretoPlot, traces, paretoLayout(false, Boolean(series)), paretoConfig(false));
@@ -2069,8 +2090,8 @@ function renderTable() {
         <td>${t(`source.${p.source}`)}</td>
         <td>${p.x.toFixed(1)}</td>
         <td>${p.y.toFixed(1)}</td>
-        <td>${radiusMicrons(p).toFixed(2)}</td>
-        <td>${diameterUm(p).toFixed(2)}</td>
+        <td>${radiusMicrons(p)?.toFixed(2) ?? "-"}</td>
+        <td>${diameterUm(p)?.toFixed(2) ?? "-"}</td>
         <td>${visibleFraction(p).toFixed(3)}</td>
       </tr>`;
     })
@@ -2132,18 +2153,18 @@ function updateQuickToolbar() {
   els.zoomOut.disabled = !hasImage;
   els.zoomIn.disabled = !hasImage;
   els.quickDeleteSelected.disabled = state.selectedIds.size === 0;
-  els.exportCsv.disabled = !hasImage;
-  els.exportPng.disabled = !hasImage || exportInFlight;
-  els.exportAll.disabled = !hasImage || exportInFlight;
+  els.exportCsv.disabled = !hasImage || Boolean(loadingImage);
+  els.exportPng.disabled = els.exportCsv.disabled || exportInFlight;
+  els.exportAll.disabled = els.exportPng.disabled;
+  els.replaceExport.disabled = els.exportAll.disabled;
   els.exportSelection.disabled = !hasImage;
   els.exportScale.disabled = !hasImage || !state.scaleLine;
   els.exportLegend.disabled = !hasImage || !state.micronsPerPx;
   els.exportPaddingColor.disabled = !hasImage;
   els.exportPaddingWidth.disabled = !hasImage;
-  els.downloadPareto.disabled = distributionParticles().every((particle) => diameterUm(particle) <= 0);
-  if (state.statusKey !== "status.running") {
-    els.runDetect.disabled = !hasImage || !state.detector || !state.micronsPerPx;
-  }
+  els.downloadPareto.disabled = !state.micronsPerPx || !distributionParticles().length;
+  els.runDetect.disabled = !hasImage || !state.detector || !state.micronsPerPx ||
+    Boolean(activeDetection || loadingImage);
   syncMobileControls();
 }
 
@@ -2170,6 +2191,7 @@ function clearScaleMode() {
 }
 
 function selectParticle(id, additive = false) {
+  discardPendingDetection();
   if (!additive) state.selectedIds.clear();
   if (id !== null && id !== undefined) {
     if (additive && state.selectedIds.has(id)) {
@@ -2186,6 +2208,7 @@ function selectedParticles() {
 }
 
 function moveSelected(dx, dy) {
+  discardPendingDetection();
   for (const particle of selectedParticles()) {
     particle.x += dx;
     particle.y += dy;
@@ -2194,6 +2217,7 @@ function moveSelected(dx, dy) {
 }
 
 function deleteSelectedParticles() {
+  discardPendingDetection();
   for (const particle of state.particles) {
     if (state.selectedIds.has(particle.id)) particle.deleted = true;
   }
@@ -2201,49 +2225,29 @@ function deleteSelectedParticles() {
   refresh();
 }
 
-function setScaleFromLine(line) {
-  const px = Math.hypot(line.x2 - line.x1, line.y2 - line.y1);
-  if (px > 1) {
-    state.micronsPerPx = Number(els.scaleUm.value || 50) / px;
-    state.scaleSource = "line";
-  }
-}
-
-function setScaleFromDirectInput() {
-  if (state.scaleLine) {
-    setScaleFromLine(state.scaleLine);
-    refresh();
-    return;
-  }
-  const value = Number(els.micronsPerPixel.value);
-  if (Number.isFinite(value) && value > 0) {
-    state.micronsPerPx = value;
-    state.scaleSource = "direct";
-  } else {
-    state.micronsPerPx = null;
-    state.scaleSource = null;
-  }
+function updateCalibration() {
+  const line = state.scaleLine;
+  const input = line ? els.scaleUm : els.micronsPerPixel;
+  const pixels = line ? Math.hypot(line.x2 - line.x1, line.y2 - line.y1) : 1;
+  const value = input.valueAsNumber / pixels;
+  state.micronsPerPx = input.validity.valid && Number.isFinite(value) && value > 0 ? value : null;
+  markDetectionSettingsChanged();
   refresh();
 }
 
 function removeScaleLine() {
   state.scaleLine = null;
-  setScaleFromDirectInput();
+  updateCalibration();
 }
 
 async function runDetection() {
+  if (activeDetection || loadingImage || state.drag) return;
   if (!state.imageBytes || !state.detector || !state.micronsPerPx) return;
-  setStatus("status.running");
-  els.runDetect.disabled = true;
 
-  const scaleUm = Number(els.scaleUm.value || 50);
-  const scalePx = state.scaleSource === "line" && state.scaleLine
-    ? Math.hypot(state.scaleLine.x2 - state.scaleLine.x1, state.scaleLine.y2 - state.scaleLine.y1)
-    : scaleUm / state.micronsPerPx;
-
+  const line = state.scaleLine;
   const payload = {
-    scaleUm,
-    scalePx,
+    scaleUm: line ? els.scaleUm.valueAsNumber : state.micronsPerPx,
+    scalePx: line ? Math.hypot(line.x2 - line.x1, line.y2 - line.y1) : 1,
     minDiameterUm: Number(els.minDiameter.value || 2),
     maxDiameterUm: Number(els.maxDiameter.value || 95),
     sensitivity: Number(els.sensitivity.value || 0.88),
@@ -2255,31 +2259,53 @@ async function runDetection() {
     ...imageAdjustmentOptions(),
   };
 
+  activeDetection = payload;
+  setStatus("status.running");
+  updateQuickToolbar();
   try {
     const data = await state.detector.analyze(state.imageBytes, payload);
-
-    state.micronsPerPx = data.micronsPerPx;
+    if (activeDetection !== payload) return;
     state.particles = data.particles.map((p) => ({ ...p, deleted: false }));
     state.nextId = Math.max(0, ...state.particles.map((p) => p.id)) + 1;
     state.selectedIds.clear();
-    if (!state.scaleLine && data.scaleBar) {
-      const [x, y, w, h] = data.scaleBar;
-      state.scaleLine = { x1: x, y1: y + h / 2, x2: x + w, y2: y + h / 2 };
-    }
     setStatus("status.success");
     refresh();
   } catch (error) {
+    if (activeDetection !== payload) return;
     setStatus("status.fail");
     alert(error.message);
   } finally {
-    els.runDetect.disabled = !state.image || !state.detector || !state.micronsPerPx;
+    if (activeDetection === payload) {
+      activeDetection = null;
+      updateQuickToolbar();
+    }
   }
 }
 
 async function loadImage(file) {
-  const imageBytes = await file.arrayBuffer();
-  const imageUrl = URL.createObjectURL(file);
-  loadImageData(imageUrl, file.name, imageBytes, true);
+  const image = new Image();
+  loadingImage = image;
+  discardPendingDetection();
+  updateQuickToolbar();
+  image.src = URL.createObjectURL(file);
+  let bytes;
+  try {
+    [bytes] = await Promise.all([file.arrayBuffer(), image.decode()]);
+  } catch {
+    URL.revokeObjectURL(image.src);
+    if (loadingImage === image) {
+      loadingImage = null;
+      updateQuickToolbar();
+      alert(t("status.loadFail"));
+    }
+    return;
+  }
+  if (loadingImage !== image) {
+    URL.revokeObjectURL(image.src);
+    return;
+  }
+  loadingImage = null;
+  loadImageData(image, file.name, bytes);
 }
 
 function openImagePicker() {
@@ -2357,8 +2383,8 @@ function handleDrop(event) {
   requestImageSelection(file);
 }
 
-function loadImageData(imageUrl, imageName, imageBytes, revokeUrl = false) {
-  if (state.imageObjectUrl) URL.revokeObjectURL(state.imageObjectUrl);
+function loadImageData(image, imageName, imageBytes) {
+  if (state.image) URL.revokeObjectURL(state.image.src);
   clearPreviewImage();
   previewGeneration += 1;
   previewPending = false;
@@ -2369,45 +2395,43 @@ function loadImageData(imageUrl, imageName, imageBytes, revokeUrl = false) {
   delete els.previewStatus.dataset.renderedGeneration;
   setPreviewStatus();
   state.imageBytes = imageBytes;
-  state.imageObjectUrl = revokeUrl ? imageUrl : "";
   state.imageName = imageName;
-  const loadingImage = new Image();
-  const loadGeneration = previewGeneration;
-  state.image = loadingImage;
-  loadingImage.onload = () => {
-    if (state.image !== loadingImage) return;
-    state.particles = [];
-    state.scaleLine = null;
-    state.micronsPerPx = defaultMicronsPerPixel;
-    state.scaleSource = "direct";
-    els.micronsPerPixel.value = String(defaultMicronsPerPixel);
-    state.selectedIds.clear();
-    state.nextId = 1;
-    resetAdjustmentValues({ resetDisplay: true, schedule: false });
-    setAdjustmentControlsEnabled(true);
-    resetView();
-    els.emptyState.classList.add("hidden");
-    els.gestureHint.classList.remove("hidden");
-    els.imageName.textContent = imageName;
-    els.imageAction.textContent = t("upload.replaceAction");
-    if (loadingImage.naturalWidth * loadingImage.naturalHeight > 20_000_000) {
-      alert(t("warnings.largeImage"));
-    }
-    setStatus("status.loaded");
-    closeCompactPanels();
-    refresh();
-    createPreviewSource(loadingImage)
-      .then((bytes) => {
-        if (state.image !== loadingImage || previewGeneration !== loadGeneration) return;
-        previewSourceBytes = bytes;
-        schedulePreview(0);
-      })
-      .catch((error) => {
-        setPreviewStatus("failed");
-        console.error(error);
-      });
-  };
-  loadingImage.src = imageUrl;
+  state.image = image;
+  state.particles = [];
+  state.drag = null;
+  activePointers.clear();
+  pinchGesture = null;
+  delete els.canvas.dataset.dragging;
+  state.scaleLine = null;
+  state.micronsPerPx = null;
+  els.micronsPerPixel.value = "";
+  els.scaleUm.value = els.scaleUm.defaultValue;
+  state.selectedIds.clear();
+  state.nextId = 1;
+  resetAdjustmentValues({ resetDisplay: true, schedule: false });
+  setAdjustmentControlsEnabled(true);
+  resetView();
+  els.emptyState.classList.add("hidden");
+  els.gestureHint.classList.remove("hidden");
+  els.imageName.textContent = imageName;
+  els.imageAction.textContent = t("upload.replaceAction");
+  if (image.naturalWidth * image.naturalHeight > 20_000_000) {
+    alert(t("warnings.largeImage"));
+  }
+  setStatus("status.loaded");
+  closeCompactPanels();
+  refresh();
+  createPreviewSource(image)
+    .then((bytes) => {
+      if (state.image !== image) return;
+      previewSourceBytes = bytes;
+      schedulePreview(0);
+    })
+    .catch((error) => {
+      if (state.image !== image) return;
+      setPreviewStatus("failed");
+      console.error(error);
+    });
 }
 
 function removeLegacyImageQuery() {
@@ -2448,8 +2472,8 @@ function exportCsv() {
       p.x.toFixed(4),
       p.y.toFixed(4),
       p.r.toFixed(4),
-      radiusMicrons(p).toFixed(4),
-      diameterUm(p).toFixed(4),
+      radiusMicrons(p)?.toFixed(4) ?? "",
+      diameterUm(p)?.toFixed(4) ?? "",
       visibleFraction(p).toFixed(6),
       includedInDistribution(p) ? "true" : "false",
     ].join(","));
@@ -2463,11 +2487,9 @@ async function exportPng() {
   updateQuickToolbar();
   let rendered = null;
   try {
-    const renderedBytes = await state.detector.render(
-      state.imageBytes,
-      imageAdjustmentOptions(),
-    );
-    rendered = await imageFromPngBytes(renderedBytes);
+    // Capture all annotations and options before waiting for the processed image.
+    const filename = `${state.imageName || "image"}_annotated.png`;
+    const paddingColor = els.exportPaddingColor.value;
     const exportPadding = Math.max(
       0,
       Math.min(500, Math.round(Number(els.exportPaddingWidth.value) || 0)),
@@ -2475,17 +2497,22 @@ async function exportPng() {
     const out = document.createElement("canvas");
     out.width = state.image.naturalWidth + exportPadding * 2;
     out.height = state.image.naturalHeight + exportPadding * 2;
-    draw(out.getContext("2d"), {
+    const output = out.getContext("2d", { willReadFrequently: true });
+    drawAnnotations(output, { scale: 1, ox: exportPadding, oy: exportPadding }, {
       export: true,
-      image: rendered.image,
-      exportPadding,
       includeSelection: els.exportSelection.checked,
       includeScale: els.exportScale.checked,
       includeLegend: els.exportLegend.checked,
-      exportPaddingColor: els.exportPaddingColor.value,
     });
+    const renderedBytes = await state.detector.render(state.imageBytes, imageAdjustmentOptions());
+    rendered = await imageFromPngBytes(renderedBytes);
+    output.globalCompositeOperation = "destination-over";
+    output.drawImage(rendered.image, exportPadding, exportPadding,
+      out.width - 2 * exportPadding, out.height - 2 * exportPadding);
+    output.fillStyle = paddingColor;
+    output.fillRect(0, 0, out.width, out.height);
     const blob = await canvasBlob(out);
-    downloadBlob(`${state.imageName || "image"}_annotated.png`, blob);
+    downloadBlob(filename, blob);
   } catch (error) {
     alert(error.message);
   } finally {
@@ -2850,10 +2877,16 @@ els.mobileMaxDiameterRange.addEventListener("input", () => {
   syncMobileControls();
 });
 
-els.mobileAllSettings.addEventListener("click", () => {
+function openMobileSettings() {
   state.ui.leftCollapsed = false;
   state.ui.rightOpen = false;
   syncPanels();
+}
+
+els.mobileAllSettings.addEventListener("click", openMobileSettings);
+els.mobileScaleButton.addEventListener("click", () => {
+  openMobileSettings();
+  (state.scaleLine ? els.scaleUm : els.micronsPerPixel).focus();
 });
 els.mobileFitView.addEventListener("click", resetView);
 els.mobileRunDetect.addEventListener("click", () => els.runDetect.click());
@@ -3108,6 +3141,7 @@ function startPointerDrag(event) {
   }
 
   if ((isMouse && event.button === 2) || state.mode === "draw") {
+    discardPendingDetection();
     state.drag = {
       kind: "diameter",
       pointerId,
@@ -3120,6 +3154,7 @@ function startPointerDrag(event) {
   }
 
   if (state.mode === "scale") {
+    discardPendingDetection();
     state.drag = {
       kind: "scale",
       pointerId,
@@ -3137,6 +3172,7 @@ function startPointerDrag(event) {
     : 0;
   const particle = nearestParticle(imagePos, touchTolerance);
   if (particle) {
+    discardPendingDetection();
     if (event.shiftKey) {
       selectParticle(particle.id, true);
       return;
@@ -3249,13 +3285,14 @@ function finishPointerDrag(cancelled = false) {
       state.selectedIds.add(id);
     }
   } else if (drag.kind === "scale") {
+    clearScaleMode();
     const px = Math.hypot(drag.x2 - drag.x1, drag.y2 - drag.y1);
     if (px > 5) {
       state.scaleLine = { ...drag };
       delete state.scaleLine.pointerId;
-      setScaleFromLine(state.scaleLine);
+      updateCalibration();
+      return;
     }
-    clearScaleMode();
   }
   refresh();
 }
@@ -3385,12 +3422,9 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-els.micronsPerPixel.addEventListener("change", setScaleFromDirectInput);
+els.micronsPerPixel.addEventListener("input", updateCalibration);
 els.removeScaleLine.addEventListener("click", removeScaleLine);
-els.scaleUm.addEventListener("change", () => {
-  if (state.scaleLine) setScaleFromLine(state.scaleLine);
-  refresh();
-});
+els.scaleUm.addEventListener("input", updateCalibration);
 for (const input of [
   els.sensitivity,
   els.minDiameter,

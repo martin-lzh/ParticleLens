@@ -26,7 +26,8 @@ export corrected results.
   diameters.
 - Provides a simple manual annotation workflow to add, move, or delete particles
   and correct the scale after automatic detection.
-- Detects a lower-right scale bar or accepts a manual calibration.
+- Calibrates each image from a known length per pixel or a drawn scale bar.
+  The Python CLI can also detect a lower-right scale bar.
 - Previews brightness, contrast, gamma, CLAHE, and background correction while
   preserving the original image.
 - Exports processed annotations in color or grayscale.
@@ -89,6 +90,9 @@ uv sync --locked
 npm run dev
 ```
 
+The development server prepares the browser runtime on startup. Restart it
+after editing `particle_detection_core.py` to refresh the bundled Python source.
+
 Build the hosted Web App:
 
 ```powershell
@@ -106,6 +110,8 @@ uv run ruff check .
 uv run pytest -q
 npm run lint
 npm test
+npm run build:native
+npm run test:launch
 npm run build:web
 npm run test:e2e
 uv run python scripts/benchmark_20mp.py
@@ -134,7 +140,20 @@ The CLI remains the reference batch workflow:
 ```powershell
 uv run python analyze_particles.py "image.jpeg" --out output
 uv run python analyze_particles.py "E:\MicroscopeImages\*.jpeg" --out output
+uv run python analyze_particles.py "image.jpeg" --scale-um 50 --scale-px 100 --out calibrated
 ```
+
+The first two commands assume a 50 µm bar. Set `--scale-um` to the actual
+physical length. Automatic calibration requires a single dark, thin,
+unclipped rectangle near the lower-right corner. Check the detected bar
+on the annotation. If the bar is missing or ambiguous, provide a known
+calibration explicitly. The third command supplies 0.5 µm/px.
+
+Use unique filename stems within each batch. The CLI rejects output
+collisions, including the reserved stem `all`, before writing results.
+Calibrated images with no detections have a zero count and blank statistics.
+The CLI prepares all files before replacing the previous batch. Use separate
+output directories to retain results from different runs.
 
 Run `uv run python analyze_particles.py --help` to adjust the same circle-fit,
 edge-support, contour-coverage, and edge-threshold controls available under
@@ -170,9 +189,9 @@ The Windows build also requires
 This creates:
 
 ```text
-release/ParticleLens-Windows-Setup-v0.3.1.exe
-release/ParticleLens-Windows-v0.3.1.zip
-release/ParticleLens-Windows-OneFile-v0.3.1.exe
+release/ParticleLens-Windows-Setup-v0.3.3.exe
+release/ParticleLens-Windows-v0.3.3.zip
+release/ParticleLens-Windows-OneFile-v0.3.3.exe
 release/SHA256SUMS.txt
 ```
 

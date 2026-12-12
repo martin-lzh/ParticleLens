@@ -21,6 +21,7 @@ async function readRuntimeConfig() {
 }
 
 async function registerServiceWorker() {
+  if (import.meta.env.DEV) return null;
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return null;
   const registration = await navigator.serviceWorker.register(
     new URL("./service-worker.js", document.baseURI),

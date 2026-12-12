@@ -4,6 +4,41 @@ All notable changes are documented here. Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-12
+
+### Fixed
+
+- Require calibration for each new image. Uncalibrated CSV exports keep
+  pixel data and leave physical measurements blank.
+- Reject ambiguous automatic scale bars and apply inclusive physical
+  diameter limits to fitted detections before duplicate suppression.
+- Keep pending detections from overwriting edits, calibration changes or
+  replacement images. Capture PNG annotations at the start of export.
+- Retry PNG encoding when Safari returns no canvas blob.
+- Forward advanced edge and contour settings to the native detector and
+  align background correction rounding across Python and WebAssembly.
+- Reject colliding batch filenames, report calibrated empty images with
+  zero counts and stage CLI outputs until analysis completes.
+- Serve the browser runtime in development and the bundled frontend in
+  the local Python app. Refresh the detector manifest on online visits.
+- Prepare locked Python 3.13 dependencies before browser tests and check
+  both launch paths in CI.
+
+### Security
+
+- Update Pillow, ESLint, Vite, Vitest and affected transitive dependencies.
+  This release also includes the brace-expansion and source-map-js fixes
+  from the 0.3.2 development build.
+
+## [0.3.2] - 2026-10-18
+
+### Security
+
+- Updated brace-expansion to 5.0.12 to fix denial-of-service vulnerabilities in
+  brace expansion parsing in development dependencies.
+- Updated source-map-js to 1.2.2 to fix an event-loop denial of service through
+  indexed source-map section offsets in the build toolchain.
+
 ## [0.3.1] - 2026-09-13
 
 ### Added
@@ -117,7 +152,9 @@ Validation uses deterministic synthetic images and clearly licensed public
 samples. It does not yet include private research images or claim coverage of
 every scientific imaging workflow.
 
-[Unreleased]: https://github.com/martin-lzh/ParticleLens/compare/v0.3.1...development
+[Unreleased]: https://github.com/martin-lzh/ParticleLens/compare/v0.3.3...development
+[0.3.3]: https://github.com/martin-lzh/ParticleLens/compare/v0.3.1...v0.3.3
+[0.3.2]: https://github.com/martin-lzh/ParticleLens/compare/v0.3.1...577a2b836e2208fe3853bea08b4058f20112703f
 [0.3.1]: https://github.com/martin-lzh/ParticleLens/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/martin-lzh/ParticleLens/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/martin-lzh/ParticleLens/compare/v0.2.1...v0.2.2

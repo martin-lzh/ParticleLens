@@ -1,9 +1,10 @@
 {
   "name": "particlelens-web",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run prepare:runtime",
     "dev": "vite --config vite.config.js",
     "preview": "vite preview --config vite.config.js",
     "prepare:runtime": "node scripts/prepare_web_runtime.mjs",
@@ -12,17 +13,18 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:update-recognition-baseline": "npm run build:web && node scripts/update_recognition_baseline.mjs",
-    "lint": "eslint static scripts vite.config.js playwright.config.js tests/e2e"
+    "test:launch": "playwright test --config playwright.launch.config.js",
+    "lint": "eslint static scripts vite.config.js playwright*.config.js tests/e2e tests/launch"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.62.0",
-    "eslint": "10.8.0",
+    "eslint": "10.17.0",
     "globals": "17.8.0",
     "jsdom": "26.1.0",
     "pyodide": "0.28.3",
-    "vite": "7.3.6",
-    "vitest": "5.0.0"
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "lucide": "^1.27.0",

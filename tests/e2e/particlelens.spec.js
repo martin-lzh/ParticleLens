@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const MIME_TYPES = {
@@ -17,6 +18,7 @@ const MIME_TYPES = {
 
 async function startStaticServer() {
   const root = path.resolve("dist/web");
+  const overrides = new Map();
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
@@ -30,7 +32,7 @@ async function startStaticServer() {
         response.writeHead(404).end();
         return;
       }
-      const body = await readFile(target);
+      const body = overrides.get(relative) ?? await readFile(target);
       response.writeHead(200, {
         "Cache-Control": "no-store",
         "Content-Length": body.byteLength,
@@ -45,6 +47,19 @@ async function startStaticServer() {
   let closed = false;
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
+    async updateDetector() {
+      const manifestPath = "runtime/runtime-manifest.json";
+      const manifest = JSON.parse(await readFile(path.join(root, manifestPath), "utf8"));
+      const core = manifest.assets.find((asset) => asset.file === "particle_detection_core.py");
+      const file = `runtime/${core.file}`;
+      const body = Buffer.concat([await readFile(path.join(root, file)), Buffer.from("\n# updated\n")]);
+      manifest.totalBytes += body.length - core.size;
+      core.size = body.length;
+      core.sha256 = createHash("sha256").update(body).digest("hex");
+      overrides.set(file, body);
+      overrides.set(manifestPath, Buffer.from(JSON.stringify(manifest)));
+      return core.sha256;
+    },
     async close() {
       if (closed) return;
       closed = true;
@@ -138,7 +153,9 @@ async function uploadAndDetect(page) {
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("synthetic.bmp");
-  await expect(page.locator("#micronsPerPixel")).toHaveValue("0.625");
+  await expect(page.locator("#micronsPerPixel")).toHaveValue("");
+  await expect(page.locator("#runDetect")).toBeDisabled();
+  await page.locator("#micronsPerPixel").fill("0.625");
   await expect(page.locator("#micronsPerPixelInfo")).toBeHidden();
   await expect(page.locator("#runDetect")).toBeEnabled();
 
@@ -542,6 +559,13 @@ test("exports optional annotations and outer margins only when requested", async
   expect(paddingExport.scaleBlue).toBe(0);
   expect(paddingExport.legendGreen).toBe(0);
   expect(paddingExport.paddingMagenta).toBeGreaterThan(22_000);
+
+  // Exercise Safari's null toBlob result and verify the actual exported pixels.
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = (callback) => queueMicrotask(() => callback(null));
+  });
+  const fallbackExport = await summarizeExportedPng(page);
+  expect(fallbackExport).toEqual(paddingExport);
 });
 
 test("opens images from the canvas and warns before replacing current work", async ({ page }) => {
@@ -556,6 +580,7 @@ test("opens images from the canvas and warns before replacing current work", asy
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("first.bmp");
+  await page.locator("#micronsPerPixel").fill("0.5");
   await expect(page.locator("#imageAction")).toHaveText("Upload a new image");
   await page.locator("#brightness").evaluate((input) => {
     input.value = "40";
@@ -578,6 +603,8 @@ test("opens images from the canvas and warns before replacing current work", asy
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("replacement.bmp");
+  await expect(page.locator("#micronsPerPixel")).toHaveValue("");
+  await expect(page.locator("#runDetect")).toBeDisabled();
   await expect(page.locator("#brightness")).toHaveValue("0");
   await expect(page.locator("#contrastAdjustment")).toHaveValue("0");
   await expect(page.locator("#gamma")).toHaveValue("1");
@@ -1043,7 +1070,7 @@ test("uses the canvas-first mobile workspace, collapsible tuning drawer, and hol
   await page.locator("#sensitivity").fill("0.7");
   await page.locator("#minDiameter").fill("15");
   await page.locator("#maxDiameter").fill("80");
-  await expect(page.locator("#micronsPerPixel")).toHaveValue("0.625");
+  await page.locator("#micronsPerPixel").fill("0.625");
   await expect(page.locator("#runDetect")).toBeEnabled();
   await page.locator("#mobileSettingsBack").click();
   await expect(page.locator("#leftToggle")).toHaveAttribute("aria-expanded", "false");
@@ -1130,6 +1157,13 @@ test("keeps the complete mobile workflow usable in an iPhone SE viewport", async
     buffer: syntheticBitmap(),
   });
   await expect(page.locator("#imageName")).toHaveText("synthetic.bmp");
+
+  await expect(page.locator("#mobileRunDetect")).toBeDisabled();
+  await page.locator("#mobileScaleButton").click();
+  await expect(page.locator("#micronsPerPixel")).toBeFocused();
+  await page.locator("#micronsPerPixel").fill("0.625");
+  await page.locator("#mobileSettingsBack").click();
+  await expect(page.locator("#mobileRunDetect")).toBeEnabled();
 
   for (const parameter of ["brightness", "contrast", "gamma", "sensitivity", "diameter"]) {
     await page.locator(`[data-mobile-parameter='${parameter}']`).click();
@@ -1226,6 +1260,14 @@ test("switches language and restores the app shell offline", async ({ page }) =>
       runtimeEntries: 9,
     });
 
+    const updatedDigest = await origin.updateDetector();
+    await openReadyApp(page, origin.url);
+    await page.locator("#runtimeLoader[data-offline-ready='true']").waitFor({ state: "attached" });
+    const cachedCore = await page.evaluate(async (digest) => {
+      const response = await caches.match(`./runtime/particle_detection_core.py?sha256=${digest}`);
+      return response?.text();
+    }, updatedDigest);
+    expect(cachedCore).toContain("# updated");
     await origin.close();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
     await Promise.race([
@@ -1248,7 +1290,7 @@ test("repairs a failed runtime download on retry", async ({ page }, testInfo) =>
   await page.evaluate(async () => {
     const cache = await caches.open("particlelens-runtime-v0.2.3");
     const manifest = await (await fetch(
-      new URL("./runtime/runtime-manifest.json?revision=v0.2.3", document.baseURI),
+      new URL("./runtime/runtime-manifest.json", document.baseURI),
     )).json();
     const core = manifest.assets.find((asset) => asset.file === "particle_detection_core.py");
     await cache.put(

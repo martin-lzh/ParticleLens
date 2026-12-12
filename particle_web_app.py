@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 from particle_detection_core import analyze_image_bytes, render_image_bytes
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-STATIC_DIR = ROOT / "static"
+STATIC_DIR = ROOT / "static" if hasattr(sys, "_MEIPASS") else ROOT / "dist" / "native"
 MAX_IMAGE_BYTES = 100 * 1024 * 1024
 
 STATIC_CONTENT_TYPES = {
@@ -54,34 +54,17 @@ STATIC_ASSETS = load_static_assets(STATIC_DIR)
 
 
 def parse_analysis_options(query: str) -> dict[str, Any]:
-    params = parse_qs(query)
-
-    def value(name: str, default: str) -> str:
-        return params.get(name, [default])[0]
-
-    scale_px_text = value("scalePx", "")
-    return {
-        "scaleUm": float(value("scaleUm", "50")),
-        "scaleThreshold": int(value("scaleThreshold", "120")),
-        "scalePx": float(scale_px_text) if scale_px_text else None,
-        "minDiameterUm": float(value("minDiameterUm", "2")),
-        "maxDiameterUm": float(value("maxDiameterUm", "95")),
-        "sensitivity": float(value("sensitivity", "0.88")),
-        "contrast": value("contrast", "clahe"),
-        "brightness": float(value("brightness", "0")),
-        "contrastAdjustment": float(value("contrastAdjustment", "0")),
-        "gamma": float(value("gamma", "1")),
-        "colorMode": value("colorMode", "color"),
-    }
+    # The shared core owns type conversion, validation and defaults for both clients.
+    return {key: values[0] for key, values in parse_qs(query).items()}
 
 
 class ParticleHandler(BaseHTTPRequestHandler):
-    server_version = "ParticleLens/0.3.1"
+    server_version = "ParticleLens/0.3.3"
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path == "/api/health":
-            self.send_json({"status": "ok", "version": "0.3.1", "detector": "native"})
+            self.send_json({"status": "ok", "version": "0.3.3", "detector": "native"})
             return
 
         if parsed.path == "/runtime-config.json":
@@ -153,6 +136,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    if "/index.html" not in STATIC_ASSETS:
+        raise SystemExit("Native frontend missing. Run npm run build:native first.")
     host = args.host
     port = args.port
     server = ThreadingHTTPServer((host, port), ParticleHandler)

@@ -23,6 +23,12 @@ pass CI.
 The image intentionally has no scale bar. Tests supply a manual scale so scale-bar
 detection is not part of this fixture's contract.
 
+The fitted-diameter correction changes the alternate calibration scenario
+(0.75 µm/px). The 4 µm lower limit corresponds to a radius of 2.67 px.
+Rounding the search outward and filtering before duplicate suppression
+admits a 4.0385 µm candidate and changes five overlapping fits. The included
+count changes from 130 to 131. The other eight scenarios are unchanged.
+
 The Python suite also includes a small check for six visually unambiguous rings
 that the earlier Hough-only detector missed. Neither that check nor the browser
 baseline is a complete annotation set or a claim of quantitative accuracy. Before
