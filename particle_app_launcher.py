@@ -41,7 +41,7 @@ def run_self_test() -> int:
     try:
         with urllib.request.urlopen(f"{url}api/health", timeout=10) as response:
             payload = json.load(response)
-        if payload != {"status": "ok", "version": "0.3.2", "detector": "native"}:
+        if payload != {"status": "ok", "version": "0.3.3", "detector": "native"}:
             raise RuntimeError(f"Unexpected health response: {payload}")
         with urllib.request.urlopen(url, timeout=10) as response:
             document = response.read().decode("utf-8")
