@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # The pinned NumPy release ships wheels through CPython 3.13.
+  UV_PYTHON: "3.13"
+
 jobs:
   python-tests:
     name: python-tests
@@ -51,6 +55,7 @@ jobs:
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           enable-cache: true
+      - run: uv sync --locked
       - run: npm run build:native
       - run: npm run test:launch
       - run: npm run build:web

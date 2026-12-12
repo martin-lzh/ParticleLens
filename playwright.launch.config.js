@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./tests/launch",
   timeout: 180_000,
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  use: { trace: "retain-on-failure", screenshot: "only-on-failure" },
   webServer: [
     {
       command: "npm run dev -- --host 127.0.0.1 --port 4175 --strictPort",
