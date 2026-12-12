@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import argparse
 import glob
+import math
+from contextlib import ExitStack
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import cv2
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.figure import Figure
 
 from particle_detection_core import (
     Circle,
@@ -15,6 +18,21 @@ from particle_detection_core import (
     detect_particles,
     detect_scale_bar,
 )
+
+PARTICLE_COLUMNS = [
+    "image",
+    "particle_id",
+    "x_px",
+    "y_px",
+    "radius_px",
+    "diameter_px",
+    "radius_microns",
+    "diameter_microns",
+    "visible_fraction",
+    "included_in_distribution",
+    "edge_score",
+    "microns_per_px",
+]
 
 
 def read_image(path: Path) -> np.ndarray:
@@ -69,7 +87,8 @@ def annotate_image(
 
 
 def write_histogram(diameters: np.ndarray, output_path: Path) -> None:
-    fig, ax = plt.subplots(figsize=(7.5, 4.5), dpi=160)
+    fig = Figure(figsize=(7.5, 4.5), dpi=160)
+    ax = fig.subplots()
     if diameters.size:
         ax.hist(diameters, bins="fd", color="#377eb8", edgecolor="white")
     else:
@@ -80,7 +99,11 @@ def write_histogram(diameters: np.ndarray, output_path: Path) -> None:
     ax.grid(axis="y", alpha=0.25)
     fig.tight_layout()
     fig.savefig(output_path)
-    plt.close(fig)
+
+
+def output_names(path: Path) -> tuple[str, str, str]:
+    stem = path.stem
+    return f"{stem}_annotated.png", f"{stem}_particles.csv", f"{stem}_histogram.png"
 
 
 def analyze_one(
@@ -104,7 +127,10 @@ def analyze_one(
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
     if scale_px is None:
-        microns_per_px, scale_bar_bbox = detect_scale_bar(gray, scale_um, scale_threshold)
+        try:
+            microns_per_px, scale_bar_bbox = detect_scale_bar(gray, scale_um, scale_threshold)
+        except RuntimeError as error:
+            raise RuntimeError(f"{path}: {error}") from error
     else:
         microns_per_px = scale_um / scale_px
         scale_bar_bbox = None
@@ -123,36 +149,43 @@ def analyze_one(
         circle_fit_tolerance=circle_fit_tolerance,
         minimum_contour_coverage=minimum_contour_coverage,
     )
-    if not circles:
-        raise RuntimeError(f"No particles detected in {path}")
-
     rows = []
     for idx, circle in enumerate(sorted(circles, key=lambda c: (c.y, c.x)), start=1):
         visible_fraction = circle_rect_visible_fraction(circle, gray.shape)
         rows.append(
-            {
-                "image": path.name,
-                "particle_id": idx,
-                "x_px": circle.x,
-                "y_px": circle.y,
-                "radius_px": circle.r,
-                "diameter_px": circle.diameter_px,
-                "radius_microns": circle.r * microns_per_px,
-                "diameter_microns": circle.diameter_px * microns_per_px,
-                "visible_fraction": visible_fraction,
-                "included_in_distribution": visible_fraction >= 0.5,
-                "edge_score": circle.score,
-                "microns_per_px": microns_per_px,
-            }
+            (
+                path.name,
+                idx,
+                circle.x,
+                circle.y,
+                circle.r,
+                circle.diameter_px,
+                circle.r * microns_per_px,
+                circle.diameter_px * microns_per_px,
+                visible_fraction,
+                visible_fraction >= 0.5,
+                circle.score,
+                microns_per_px,
+            )
         )
 
-    df = pd.DataFrame(rows)
-    stem = path.stem
+    df = pd.DataFrame(rows, columns=PARTICLE_COLUMNS)
+    annotation_name, particles_name, histogram_name = output_names(path)
     annotated = annotate_image(image, circles, microns_per_px, scale_bar_bbox, label_limit)
-    cv2.imencode(".png", annotated)[1].tofile(str(out_dir / f"{stem}_annotated.png"))
-    df.to_csv(out_dir / f"{stem}_particles.csv", index=False)
-    distribution = df.loc[df["included_in_distribution"], "diameter_microns"].to_numpy()
-    write_histogram(distribution, out_dir / f"{stem}_histogram.png")
+    cv2.imencode(".png", annotated)[1].tofile(str(out_dir / annotation_name))
+    df.to_csv(out_dir / particles_name, index=False)
+    distribution = df.loc[df["included_in_distribution"], "diameter_microns"]
+    write_histogram(distribution.to_numpy(), out_dir / histogram_name)
+    source = "automatic" if scale_px is None else "manual"
+    stats = (
+        f", median={distribution.median():.2f} microns, mean={distribution.mean():.2f} microns"
+        if not distribution.empty
+        else ""
+    )
+    print(
+        f"{path.name}: {len(distribution)}/{len(df)} particles in main distribution{stats}, "
+        f"{source} calibration={microns_per_px:.8g} microns/px"
+    )
     return df
 
 
@@ -171,13 +204,39 @@ def expand_inputs(patterns: list[str]) -> list[Path]:
     return unique
 
 
+def check_output_names(paths: list[Path], out_dir: Path) -> None:
+    # Keep names portable when moving batches between case-sensitive and Windows filesystems.
+    owners = {path.name.casefold(): str(path) for path in paths if path.parent == out_dir}
+
+    def reserve(name: str, owner: str) -> None:
+        key = name.casefold()
+        if key in owners:
+            raise ValueError(f"Output collision for {name}: {owners[key]} and {owner}")
+        owners[key] = owner
+
+    reserve("all_particles.csv", "combined export")
+    reserve("summary.csv", "summary export")
+    for path in paths:
+        for name in output_names(path):
+            reserve(name, str(path))
+
+
+def positive_length(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError("length must be finite and positive")
+    return value
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Detect circular particles, calibrate from the lower-right scale bar, and export annotations/statistics."
     )
     parser.add_argument("images", nargs="+", help="Image path(s) or glob pattern(s).")
     parser.add_argument("--out", default="output", help="Output directory.")
-    parser.add_argument("--scale-um", type=float, default=50.0, help="Scale bar length in microns.")
+    parser.add_argument(
+        "--scale-um", type=positive_length, default=50.0, help="Scale bar length in microns."
+    )
     parser.add_argument(
         "--scale-threshold",
         type=int,
@@ -186,7 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--scale-px",
-        type=float,
+        type=positive_length,
         default=None,
         help="Known scale-bar length in pixels. If omitted, it is detected automatically.",
     )
@@ -243,13 +302,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main() -> None:
-    args = build_parser().parse_args()
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
+def analyze_batch(args: argparse.Namespace, paths: list[Path], out_dir: Path) -> None:
     all_frames = []
-    for image_path in expand_inputs(args.images):
+    for image_path in paths:
         df = analyze_one(
             image_path,
             out_dir,
@@ -268,23 +323,51 @@ def main() -> None:
             args.label_limit,
         )
         all_frames.append(df)
-        distribution = df.loc[df["included_in_distribution"], "diameter_microns"]
-        print(
-            f"{image_path.name}: {len(distribution)}/{len(df)} particles in main distribution, "
-            f"median={distribution.median():.2f} microns, "
-            f"mean={distribution.mean():.2f} microns"
-        )
 
-    combined = pd.concat(all_frames, ignore_index=True)
+    populated = [frame for frame in all_frames if not frame.empty]
+    combined = pd.concat(populated, ignore_index=True) if populated else all_frames[0]
     combined.to_csv(out_dir / "all_particles.csv", index=False)
     summary = (
         combined.loc[combined["included_in_distribution"]]
         .groupby("image")["diameter_microns"]
         .agg(["count", "mean", "median", "std", "min", "max"])
+        .reindex(sorted(path.name for path in paths))
         .reset_index()
     )
+    summary["count"] = summary["count"].fillna(0).astype(int)
     summary.to_csv(out_dir / "summary.csv", index=False)
-    print(f"Wrote outputs to {out_dir.resolve()}")
+
+
+def publish_batch(staging: Path, out_dir: Path) -> None:
+    # Restore earlier files if a later destination is locked or cannot be replaced.
+    files = list(staging.iterdir())
+    backup = staging / "previous"
+    backup.mkdir()
+    with ExitStack() as rollback:
+        for file in files:
+            destination = out_dir / file.name
+            if destination.is_file() or destination.is_symlink():
+                previous = destination.replace(backup / file.name)
+                rollback.callback(previous.replace, destination)
+            file.replace(destination)
+            rollback.callback(destination.unlink)
+        rollback.pop_all()
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    out_dir = Path(args.out).resolve()
+    try:
+        paths = expand_inputs(args.images)
+        check_output_names(paths, out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=out_dir, prefix=".particlelens-") as staging:
+            analyze_batch(args, paths, Path(staging))
+            publish_batch(Path(staging), out_dir)
+    except (OSError, ValueError, RuntimeError, cv2.error) as error:
+        parser.error(str(error))
+    print(f"Wrote outputs to {out_dir}")
 
 
 if __name__ == "__main__":
