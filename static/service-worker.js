@@ -62,33 +62,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.includes("/runtime/")) {
-    event.respondWith(
-      caches.open(RUNTIME_CACHE).then(async (cache) => {
-        if (url.pathname.endsWith("/runtime-manifest.json")) {
-          try {
-            const response = await fetch(event.request, { cache: "no-store" });
-            if (response.ok) {
-              await cache.put(event.request, response.clone());
-              return response;
-            }
-            const cached = await cache.match(event.request);
-            return cached || response;
-          } catch {
-            const cached = await cache.match(event.request);
-            if (cached) return cached;
-            throw new Error("Runtime manifest is unavailable.");
-          }
-        }
-        const cached = await cache.match(event.request);
-        if (cached) return cached;
-        const response = await fetch(event.request);
-        if (response.ok) await cache.put(event.request, response.clone());
-        return response;
-      }),
-    );
-    return;
-  }
+  // The detector worker owns verification and offline storage of runtime assets.
+  if (url.pathname.includes("/runtime/")) return;
 
   if (event.request.mode === "navigate") {
     event.respondWith(

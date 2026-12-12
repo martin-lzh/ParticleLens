@@ -1,5 +1,4 @@
 const RUNTIME_CACHE = "particlelens-runtime-v0.2.3";
-const RUNTIME_REVISION = "v0.2.3";
 const RUNTIME_API_VERSION = 2;
 
 let pyodide = null;
@@ -64,18 +63,18 @@ async function readAndVerify(response, asset, completedBytes, totalBytes) {
 async function prefetchRuntime(baseUrl) {
   const cache = await caches.open(RUNTIME_CACHE);
   const manifestUrl = new URL("runtime-manifest.json", baseUrl);
-  manifestUrl.searchParams.set("revision", RUNTIME_REVISION);
-  let manifestResponse = await cache.match(manifestUrl);
-  if (!manifestResponse) {
+  let manifestResponse;
+  try {
     manifestResponse = await fetch(manifestUrl, { cache: "no-store" });
-    if (!manifestResponse.ok) {
-      throw new Error(`Runtime manifest failed to load (HTTP ${manifestResponse.status}).`);
-    }
-    await cache.put(manifestUrl, manifestResponse.clone());
+  } catch (error) {
+    manifestResponse = await cache.match(manifestUrl);
+    if (!manifestResponse) throw error;
   }
-  const manifest = await manifestResponse.json();
+  if (!manifestResponse.ok) {
+    throw new Error(`Runtime manifest failed to load (HTTP ${manifestResponse.status}).`);
+  }
+  const manifest = await manifestResponse.clone().json();
   if (manifest.runtimeApiVersion !== RUNTIME_API_VERSION) {
-    await cache.delete(manifestUrl);
     throw new Error(
       `Runtime API mismatch (expected ${RUNTIME_API_VERSION}, received ${manifest.runtimeApiVersion ?? "unknown"}).`,
     );
@@ -120,6 +119,8 @@ async function prefetchRuntime(baseUrl) {
     }
     completedBytes += asset.size;
   }
+  // Keep the previous offline manifest until every new asset has verified.
+  await cache.put(manifestUrl, manifestResponse);
   return manifest;
 }
 
@@ -161,7 +162,7 @@ async function importCachedPyodide(baseUrl, manifest) {
   const moduleSource = await cachedText(runtimeAssetUrl(baseUrl, manifest, "pyodide.mjs"));
   const moduleUrl = URL.createObjectURL(new Blob([moduleSource], { type: "text/javascript" }));
   try {
-    return await import(moduleUrl);
+    return await import(/* @vite-ignore */ moduleUrl);
   } finally {
     URL.revokeObjectURL(moduleUrl);
   }

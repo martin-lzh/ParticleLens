@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import path from "node:path";
 
 const MIME_TYPES = {
@@ -17,6 +18,7 @@ const MIME_TYPES = {
 
 async function startStaticServer() {
   const root = path.resolve("dist/web");
+  const overrides = new Map();
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
@@ -30,7 +32,7 @@ async function startStaticServer() {
         response.writeHead(404).end();
         return;
       }
-      const body = await readFile(target);
+      const body = overrides.get(relative) ?? await readFile(target);
       response.writeHead(200, {
         "Cache-Control": "no-store",
         "Content-Length": body.byteLength,
@@ -45,6 +47,19 @@ async function startStaticServer() {
   let closed = false;
   return {
     url: `http://127.0.0.1:${server.address().port}/`,
+    async updateDetector() {
+      const manifestPath = "runtime/runtime-manifest.json";
+      const manifest = JSON.parse(await readFile(path.join(root, manifestPath), "utf8"));
+      const core = manifest.assets.find((asset) => asset.file === "particle_detection_core.py");
+      const file = `runtime/${core.file}`;
+      const body = Buffer.concat([await readFile(path.join(root, file)), Buffer.from("\n# updated\n")]);
+      manifest.totalBytes += body.length - core.size;
+      core.size = body.length;
+      core.sha256 = createHash("sha256").update(body).digest("hex");
+      overrides.set(file, body);
+      overrides.set(manifestPath, Buffer.from(JSON.stringify(manifest)));
+      return core.sha256;
+    },
     async close() {
       if (closed) return;
       closed = true;
@@ -1238,6 +1253,14 @@ test("switches language and restores the app shell offline", async ({ page }) =>
       runtimeEntries: 9,
     });
 
+    const updatedDigest = await origin.updateDetector();
+    await openReadyApp(page, origin.url);
+    await page.locator("#runtimeLoader[data-offline-ready='true']").waitFor({ state: "attached" });
+    const cachedCore = await page.evaluate(async (digest) => {
+      const response = await caches.match(`./runtime/particle_detection_core.py?sha256=${digest}`);
+      return response?.text();
+    }, updatedDigest);
+    expect(cachedCore).toContain("# updated");
     await origin.close();
     await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
     await Promise.race([
@@ -1260,7 +1283,7 @@ test("repairs a failed runtime download on retry", async ({ page }, testInfo) =>
   await page.evaluate(async () => {
     const cache = await caches.open("particlelens-runtime-v0.2.3");
     const manifest = await (await fetch(
-      new URL("./runtime/runtime-manifest.json?revision=v0.2.3", document.baseURI),
+      new URL("./runtime/runtime-manifest.json", document.baseURI),
     )).json();
     const core = manifest.assets.find((asset) => asset.file === "particle_detection_core.py");
     await cache.put(
