@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const cacheDir = path.join(root, ".cache", "pyodide");
+const cacheDir = path.join(root, ".cache", "web", "runtime");
 const config = JSON.parse(await readFile(path.join(root, "scripts", "pyodide-assets.json"), "utf8"));
 const require = createRequire(import.meta.url);
 const pyodideDir = path.dirname(require.resolve("pyodide/pyodide.mjs"));

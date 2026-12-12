@@ -9,6 +9,7 @@ const outDir = path.join(root, "dist", target);
 function particleLensAssets() {
   return {
     name: "particlelens-assets",
+    apply: "build",
     async closeBundle() {
       await mkdir(outDir, { recursive: true });
       await cp(path.join(root, "static", "service-worker.js"), path.join(outDir, "service-worker.js"));
@@ -17,9 +18,6 @@ function particleLensAssets() {
         `${JSON.stringify({ detector: target === "native" ? "native" : "browser" })}\n`,
       );
       if (target === "web") {
-        await cp(path.join(root, ".cache", "pyodide"), path.join(outDir, "runtime"), {
-          recursive: true,
-        });
         await writeFile(path.join(outDir, "CNAME"), "particlelens.liuzhaohan.com\n");
       }
     },
@@ -29,7 +27,7 @@ function particleLensAssets() {
 export default defineConfig({
   root: path.join(root, "static"),
   base: "./",
-  publicDir: false,
+  publicDir: target === "web" ? path.join(root, ".cache", "web") : false,
   build: {
     outDir,
     emptyOutDir: true,

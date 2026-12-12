@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm run prepare:runtime",
     "dev": "vite --config vite.config.js",
     "preview": "vite preview --config vite.config.js",
     "prepare:runtime": "node scripts/prepare_web_runtime.mjs",
@@ -12,7 +13,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:update-recognition-baseline": "npm run build:web && node scripts/update_recognition_baseline.mjs",
-    "lint": "eslint static scripts vite.config.js playwright.config.js tests/e2e"
+    "test:launch": "playwright test --config playwright.launch.config.js",
+    "lint": "eslint static scripts vite.config.js playwright*.config.js tests/e2e tests/launch"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
