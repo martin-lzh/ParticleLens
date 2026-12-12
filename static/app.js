@@ -1144,13 +1144,20 @@ function imageFromPngBytes(imageBytes) {
   });
 }
 
-function canvasBlob(canvas, type = "image/png") {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Could not create the image preview."));
-    }, type);
-  });
+async function canvasBlob(canvas) {
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (blob) return blob;
+
+  // Safari can return null from the asynchronous encoder on a populated canvas.
+  const url = canvas.toDataURL("image/png");
+  const prefix = "data:image/png;base64,";
+  if (!url.startsWith(prefix) || url.length === prefix.length) {
+    throw new Error(`Could not encode the ${canvas.width} × ${canvas.height} image as PNG.`);
+  }
+  const binary = atob(url.slice(prefix.length));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: "image/png" });
 }
 
 async function createPreviewSource(image) {
@@ -2490,7 +2497,7 @@ async function exportPng() {
     const out = document.createElement("canvas");
     out.width = state.image.naturalWidth + exportPadding * 2;
     out.height = state.image.naturalHeight + exportPadding * 2;
-    const output = out.getContext("2d");
+    const output = out.getContext("2d", { willReadFrequently: true });
     drawAnnotations(output, { scale: 1, ox: exportPadding, oy: exportPadding }, {
       export: true,
       includeSelection: els.exportSelection.checked,

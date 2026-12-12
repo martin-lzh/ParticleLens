@@ -559,6 +559,13 @@ test("exports optional annotations and outer margins only when requested", async
   expect(paddingExport.scaleBlue).toBe(0);
   expect(paddingExport.legendGreen).toBe(0);
   expect(paddingExport.paddingMagenta).toBeGreaterThan(22_000);
+
+  // Exercise Safari's null toBlob result and verify the actual exported pixels.
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = (callback) => queueMicrotask(() => callback(null));
+  });
+  const fallbackExport = await summarizeExportedPng(page);
+  expect(fallbackExport).toEqual(paddingExport);
 });
 
 test("opens images from the canvas and warns before replacing current work", async ({ page }) => {
