@@ -69,9 +69,14 @@ incorrect calibration changes every reported diameter.
 
 ![Detection settings used for the generated example](images/user-guide/03-set-parameters.png)
 
-The diameter limits define the circle sizes to search for. Lower sensitivity
-accepts weaker or less-circular edges but can increase false detections; higher
-sensitivity is stricter and can miss valid particles.
+Each new image starts without calibration. On a phone, tap **Set scale**
+to open the calibration fields. Detection becomes available once you enter
+a positive length per pixel or draw a scale bar with a known physical length.
+
+The diameter limits include both endpoints and apply to fitted automatic
+measurements. You can still add manual annotations outside this range.
+Lower sensitivity accepts weaker or less-circular edges but can increase
+false detections. Higher sensitivity can miss valid particles.
 
 ### 3. Run detection and inspect the result
 
@@ -132,6 +137,11 @@ Choose the **Export** tab. You can:
 - optionally include the selected-particle highlight, a drawn scale bar, or the
   scale and diameter legend; and
 - add an outer margin and choose its color.
+
+If you clear the calibration, the CSV retains pixel coordinates and radii
+and leaves both micrometer columns empty. Set the scale again before using
+physical measurements. An image export uses the annotations and settings
+present when you start the download.
 
 ![CSV and annotated-image export controls](images/user-guide/06-export-results.png)
 

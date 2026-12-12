@@ -4,6 +4,25 @@ All notable changes are documented here. Versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- Require calibration for each new image. Uncalibrated CSV exports keep
+  pixel data and leave physical measurements blank.
+- Reject ambiguous automatic scale bars and apply inclusive physical
+  diameter limits to fitted detections before duplicate suppression.
+- Keep pending detections from overwriting edits, calibration changes or
+  replacement images. Capture PNG annotations at the start of export.
+- Forward advanced edge and contour settings to the native detector and
+  align background correction rounding across Python and WebAssembly.
+- Reject colliding batch filenames, report calibrated empty images with
+  zero counts and stage CLI outputs until analysis completes.
+- Serve the browser runtime in development and the bundled frontend in
+  the local Python app. Refresh the detector manifest on online visits.
+
+### Security
+
+- Update Pillow, ESLint, Vite, Vitest and affected transitive dependencies.
+
 ## [0.3.2] - 2026-10-18
 
 ### Security
