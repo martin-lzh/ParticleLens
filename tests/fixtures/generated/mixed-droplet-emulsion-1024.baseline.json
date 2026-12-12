@@ -10119,11 +10119,11 @@
         "gamma": "1"
       },
       "summary": {
-        "detectedCount": 134,
-        "includedCount": 130,
-        "meanMicrometer": "22.48",
-        "medianMicrometer": "17.80",
-        "minimumMicrometer": "4.68",
+        "detectedCount": 135,
+        "includedCount": 131,
+        "meanMicrometer": "22.20",
+        "medianMicrometer": "17.75",
+        "minimumMicrometer": "4.04",
         "maximumMicrometer": "131.69"
       },
       "particles": [
@@ -10207,11 +10207,11 @@
         {
           "particleId": 8,
           "source": "auto",
-          "centerXPx": "603.5595",
-          "centerYPx": "44.0043",
-          "radiusPx": "6.0792",
-          "radiusMicrometer": "4.5594",
-          "diameterMicrometer": "9.1189",
+          "centerXPx": "603.5000",
+          "centerYPx": "44.0000",
+          "radiusPx": "2.7190",
+          "radiusMicrometer": "2.0392",
+          "diameterMicrometer": "4.0785",
           "visibleFraction": "1.000000",
           "includedInDistribution": true
         },
@@ -10504,11 +10504,11 @@
         {
           "particleId": 35,
           "source": "auto",
-          "centerXPx": "861.3440",
-          "centerYPx": "282.3541",
-          "radiusPx": "6.3556",
-          "radiusMicrometer": "4.7667",
-          "diameterMicrometer": "9.5334",
+          "centerXPx": "861.5000",
+          "centerYPx": "282.5000",
+          "radiusPx": "2.7386",
+          "radiusMicrometer": "2.0540",
+          "diameterMicrometer": "4.1079",
           "visibleFraction": "1.000000",
           "includedInDistribution": true
         },
@@ -10625,11 +10625,11 @@
         {
           "particleId": 46,
           "source": "auto",
-          "centerXPx": "944.6154",
-          "centerYPx": "357.8285",
-          "radiusPx": "6.7458",
-          "radiusMicrometer": "5.0594",
-          "diameterMicrometer": "10.1188",
+          "centerXPx": "944.5998",
+          "centerYPx": "357.9685",
+          "radiusPx": "3.1841",
+          "radiusMicrometer": "2.3881",
+          "diameterMicrometer": "4.7762",
           "visibleFraction": "1.000000",
           "includedInDistribution": true
         },
@@ -10834,11 +10834,11 @@
         {
           "particleId": 65,
           "source": "auto",
-          "centerXPx": "611.2811",
+          "centerXPx": "611.5000",
           "centerYPx": "492.0000",
-          "radiusPx": "3.1313",
-          "radiusMicrometer": "2.3484",
-          "diameterMicrometer": "4.6969",
+          "radiusPx": "2.7190",
+          "radiusMicrometer": "2.0392",
+          "diameterMicrometer": "4.0785",
           "visibleFraction": "1.000000",
           "includedInDistribution": true
         },
@@ -10977,6 +10977,17 @@
         {
           "particleId": 78,
           "source": "auto",
+          "centerXPx": "263.5662",
+          "centerYPx": "589.5517",
+          "radiusPx": "2.6924",
+          "radiusMicrometer": "2.0193",
+          "diameterMicrometer": "4.0385",
+          "visibleFraction": "1.000000",
+          "includedInDistribution": true
+        },
+        {
+          "particleId": 79,
+          "source": "auto",
           "centerXPx": "920.5135",
           "centerYPx": "594.3871",
           "radiusPx": "14.4937",
@@ -10986,7 +10997,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 79,
+          "particleId": 80,
           "source": "auto",
           "centerXPx": "814.3091",
           "centerYPx": "594.5000",
@@ -10997,7 +11008,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 80,
+          "particleId": 81,
           "source": "auto",
           "centerXPx": "20.2106",
           "centerYPx": "607.0137",
@@ -11008,7 +11019,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 81,
+          "particleId": 82,
           "source": "auto",
           "centerXPx": "129.9033",
           "centerYPx": "607.6464",
@@ -11019,7 +11030,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 82,
+          "particleId": 83,
           "source": "auto",
           "centerXPx": "170.1018",
           "centerYPx": "610.4387",
@@ -11030,7 +11041,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 83,
+          "particleId": 84,
           "source": "auto",
           "centerXPx": "568.4505",
           "centerYPx": "623.5310",
@@ -11041,7 +11052,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 84,
+          "particleId": 85,
           "source": "auto",
           "centerXPx": "480.2663",
           "centerYPx": "632.2481",
@@ -11052,7 +11063,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 85,
+          "particleId": 86,
           "source": "auto",
           "centerXPx": "783.7474",
           "centerYPx": "636.5000",
@@ -11063,7 +11074,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 86,
+          "particleId": 87,
           "source": "auto",
           "centerXPx": "988.5855",
           "centerYPx": "642.0335",
@@ -11074,7 +11085,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 87,
+          "particleId": 88,
           "source": "auto",
           "centerXPx": "287.8837",
           "centerYPx": "657.2400",
@@ -11085,7 +11096,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 88,
+          "particleId": 89,
           "source": "auto",
           "centerXPx": "854.7243",
           "centerYPx": "658.4350",
@@ -11096,7 +11107,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 89,
+          "particleId": 90,
           "source": "auto",
           "centerXPx": "827.5558",
           "centerYPx": "662.7820",
@@ -11107,7 +11118,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 90,
+          "particleId": 91,
           "source": "auto",
           "centerXPx": "431.2595",
           "centerYPx": "686.6340",
@@ -11118,7 +11129,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 91,
+          "particleId": 92,
           "source": "auto",
           "centerXPx": "209.1769",
           "centerYPx": "687.9129",
@@ -11129,7 +11140,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 92,
+          "particleId": 93,
           "source": "auto",
           "centerXPx": "24.7859",
           "centerYPx": "694.9231",
@@ -11140,7 +11151,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 93,
+          "particleId": 94,
           "source": "auto",
           "centerXPx": "876.7507",
           "centerYPx": "695.2004",
@@ -11151,7 +11162,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 94,
+          "particleId": 95,
           "source": "auto",
           "centerXPx": "557.4114",
           "centerYPx": "701.1241",
@@ -11162,7 +11173,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 95,
+          "particleId": 96,
           "source": "auto",
           "centerXPx": "371.6974",
           "centerYPx": "701.7465",
@@ -11173,7 +11184,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 96,
+          "particleId": 97,
           "source": "auto",
           "centerXPx": "954.9840",
           "centerYPx": "702.2492",
@@ -11184,7 +11195,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 97,
+          "particleId": 98,
           "source": "auto",
           "centerXPx": "241.8884",
           "centerYPx": "718.7142",
@@ -11195,7 +11206,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 98,
+          "particleId": 99,
           "source": "auto",
           "centerXPx": "769.6285",
           "centerYPx": "723.5798",
@@ -11206,7 +11217,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 99,
+          "particleId": 100,
           "source": "auto",
           "centerXPx": "81.5260",
           "centerYPx": "738.6025",
@@ -11217,7 +11228,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 100,
+          "particleId": 101,
           "source": "auto",
           "centerXPx": "651.8452",
           "centerYPx": "740.4308",
@@ -11228,7 +11239,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 101,
+          "particleId": 102,
           "source": "auto",
           "centerXPx": "393.8792",
           "centerYPx": "741.2978",
@@ -11239,7 +11250,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 102,
+          "particleId": 103,
           "source": "auto",
           "centerXPx": "974.1551",
           "centerYPx": "758.7951",
@@ -11250,7 +11261,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 103,
+          "particleId": 104,
           "source": "auto",
           "centerXPx": "234.4082",
           "centerYPx": "762.1814",
@@ -11261,7 +11272,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 104,
+          "particleId": 105,
           "source": "auto",
           "centerXPx": "295.5562",
           "centerYPx": "763.9001",
@@ -11272,7 +11283,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 105,
+          "particleId": 106,
           "source": "auto",
           "centerXPx": "579.6791",
           "centerYPx": "787.2794",
@@ -11283,7 +11294,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 106,
+          "particleId": 107,
           "source": "auto",
           "centerXPx": "785.1184",
           "centerYPx": "787.5901",
@@ -11294,7 +11305,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 107,
+          "particleId": 108,
           "source": "auto",
           "centerXPx": "463.1344",
           "centerYPx": "795.2544",
@@ -11305,7 +11316,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 108,
+          "particleId": 109,
           "source": "auto",
           "centerXPx": "716.0461",
           "centerYPx": "805.4266",
@@ -11316,7 +11327,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 109,
+          "particleId": 110,
           "source": "auto",
           "centerXPx": "387.2582",
           "centerYPx": "811.6350",
@@ -11327,7 +11338,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 110,
+          "particleId": 111,
           "source": "auto",
           "centerXPx": "117.7028",
           "centerYPx": "815.2022",
@@ -11338,7 +11349,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 111,
+          "particleId": 112,
           "source": "auto",
           "centerXPx": "447.2199",
           "centerYPx": "817.8633",
@@ -11349,7 +11360,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 112,
+          "particleId": 113,
           "source": "auto",
           "centerXPx": "836.3028",
           "centerYPx": "823.4241",
@@ -11360,7 +11371,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 113,
+          "particleId": 114,
           "source": "auto",
           "centerXPx": "650.9527",
           "centerYPx": "841.7221",
@@ -11371,7 +11382,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 114,
+          "particleId": 115,
           "source": "auto",
           "centerXPx": "865.5341",
           "centerYPx": "850.4514",
@@ -11382,7 +11393,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 115,
+          "particleId": 116,
           "source": "auto",
           "centerXPx": "597.4377",
           "centerYPx": "865.6123",
@@ -11393,7 +11404,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 116,
+          "particleId": 117,
           "source": "auto",
           "centerXPx": "16.4916",
           "centerYPx": "871.5584",
@@ -11404,7 +11415,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 117,
+          "particleId": 118,
           "source": "auto",
           "centerXPx": "475.7237",
           "centerYPx": "880.4595",
@@ -11415,7 +11426,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 118,
+          "particleId": 119,
           "source": "auto",
           "centerXPx": "292.9571",
           "centerYPx": "885.8421",
@@ -11426,7 +11437,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 119,
+          "particleId": 120,
           "source": "auto",
           "centerXPx": "131.9665",
           "centerYPx": "888.5855",
@@ -11437,7 +11448,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 120,
+          "particleId": 121,
           "source": "auto",
           "centerXPx": "181.0884",
           "centerYPx": "904.5460",
@@ -11448,7 +11459,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 121,
+          "particleId": 122,
           "source": "auto",
           "centerXPx": "372.9344",
           "centerYPx": "914.4233",
@@ -11459,7 +11470,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 122,
+          "particleId": 123,
           "source": "auto",
           "centerXPx": "949.4298",
           "centerYPx": "915.3424",
@@ -11470,7 +11481,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 123,
+          "particleId": 124,
           "source": "auto",
           "centerXPx": "542.3613",
           "centerYPx": "922.9691",
@@ -11481,7 +11492,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 124,
+          "particleId": 125,
           "source": "auto",
           "centerXPx": "785.7440",
           "centerYPx": "941.0000",
@@ -11492,18 +11503,18 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 125,
+          "particleId": 126,
           "source": "auto",
-          "centerXPx": "190.8697",
-          "centerYPx": "952.2099",
-          "radiusPx": "3.3063",
-          "radiusMicrometer": "2.4797",
-          "diameterMicrometer": "4.9594",
+          "centerXPx": "190.8702",
+          "centerYPx": "952.1298",
+          "radiusPx": "2.9320",
+          "radiusMicrometer": "2.1990",
+          "diameterMicrometer": "4.3980",
           "visibleFraction": "1.000000",
           "includedInDistribution": true
         },
         {
-          "particleId": 126,
+          "particleId": 127,
           "source": "auto",
           "centerXPx": "871.5749",
           "centerYPx": "962.9820",
@@ -11514,7 +11525,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 127,
+          "particleId": 128,
           "source": "auto",
           "centerXPx": "775.2041",
           "centerYPx": "973.3207",
@@ -11525,7 +11536,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 128,
+          "particleId": 129,
           "source": "auto",
           "centerXPx": "234.1255",
           "centerYPx": "983.2021",
@@ -11536,7 +11547,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 129,
+          "particleId": 130,
           "source": "auto",
           "centerXPx": "729.5000",
           "centerYPx": "985.3091",
@@ -11547,7 +11558,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 130,
+          "particleId": 131,
           "source": "auto",
           "centerXPx": "767.6493",
           "centerYPx": "1005.2816",
@@ -11558,7 +11569,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 131,
+          "particleId": 132,
           "source": "auto",
           "centerXPx": "611.8356",
           "centerYPx": "1013.9723",
@@ -11569,7 +11580,7 @@
           "includedInDistribution": true
         },
         {
-          "particleId": 132,
+          "particleId": 133,
           "source": "auto",
           "centerXPx": "368.8409",
           "centerYPx": "1026.1337",
@@ -11580,7 +11591,7 @@
           "includedInDistribution": false
         },
         {
-          "particleId": 133,
+          "particleId": 134,
           "source": "auto",
           "centerXPx": "1021.5104",
           "centerYPx": "1035.7417",
@@ -11591,7 +11602,7 @@
           "includedInDistribution": false
         },
         {
-          "particleId": 134,
+          "particleId": 135,
           "source": "auto",
           "centerXPx": "30.0078",
           "centerYPx": "1066.7496",

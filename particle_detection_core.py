@@ -69,10 +69,15 @@ def detect_scale_bar(
 ) -> tuple[float, tuple[int, int, int, int]]:
     """Return microns per pixel and the lower-right scale-bar bounding box."""
 
+    if not math.isfinite(scale_um) or scale_um <= 0:
+        raise ValueError("Scale length must be finite and positive.")
+    if not 0 <= dark_threshold <= 255:
+        raise ValueError("Scale threshold must be between 0 and 255.")
+
     h, w = gray.shape
     x0 = int(w * roi_x_fraction)
     y0 = int(h * roi_y_fraction)
-    crop = gray[y0 : h - 24, x0:w]
+    crop = gray[y0:, x0:]
     dark = cv2.inRange(crop, 0, dark_threshold)
     x, y, bw, bh = detect_scale_bar_by_runs(dark, x0, y0, gray.shape)
     return scale_um / float(bw), (x, y, bw, bh)
@@ -82,35 +87,28 @@ def detect_scale_bar_by_runs(
     dark_crop: np.ndarray, x0: int, y0: int, image_shape: tuple[int, int]
 ) -> tuple[int, int, int, int]:
     h, w = image_shape
-    best: tuple[int, int, int] | None = None
-    min_width = int(w * 0.04)
-    max_width = int(w * 0.18)
-    min_y_abs = int(h * 0.84)
-    min_end_x = int(w * 0.92)
-
-    for row_idx, row in enumerate(dark_crop):
-        abs_y = row_idx + y0
-        if abs_y < min_y_abs:
+    # Group adjacent dark runs before measuring width. A chord through a dark
+    # particle can look like a bar in a single row.
+    _, _, stats, _ = cv2.connectedComponentsWithStats(dark_crop)
+    candidates = []
+    for left, top, width, height, area in stats[1:]:
+        x, y = x0 + int(left), y0 + int(top)
+        bw, bh = int(width), int(height)
+        if y < 0.84 * h or x + bw < 0.92 * w or not 0.04 * w <= bw <= 0.18 * w:
             continue
-        xs = np.flatnonzero(row)
-        if xs.size == 0:
+        # A clipped component has no reliable length. Require a mostly filled,
+        # thin rectangle supported by at least two rows.
+        if left == 0 or top == 0 or x + bw == w or y + bh == h:
             continue
-        splits = np.where(np.diff(xs) > 1)[0] + 1
-        for run in np.split(xs, splits):
-            start_x = int(run[0] + x0)
-            end_x = int(run[-1] + x0)
-            if min_width <= run.size <= max_width and end_x >= min_end_x:
-                candidate = (int(run.size), start_x, abs_y)
-                if best is None or (candidate[0], candidate[2]) > (best[0], best[2]):
-                    best = candidate
+        if bh >= 2 and bw >= 6 * bh and area >= 0.90 * bw * bh:
+            candidates.append((x, y, bw, bh))
 
-    if best is None:
+    if len(candidates) != 1:
         raise RuntimeError(
-            "Scale bar was not detected. Draw the scale bar manually or adjust the threshold."
+            "Scale bar could not be identified unambiguously. "
+            "Provide a manual calibration or adjust the threshold."
         )
-
-    bw, x, y = best
-    return x, y - 2, bw, 6
+    return candidates[0]
 
 
 def prepare_detection_image(
@@ -166,7 +164,12 @@ def apply_contrast_mode(gray: np.ndarray, contrast: str) -> np.ndarray:
         work = clahe.apply(work)
     elif contrast == "background":
         background = cv2.GaussianBlur(work, (0, 0), sigmaX=28, sigmaY=28)
-        work = cv2.addWeighted(work, 1.65, background, -0.65, 0)
+        # Round each float32 product separately. Fused CPU operations in
+        # addWeighted can shift a pixel by one level compared with WebAssembly.
+        # A table avoids allocating two full-size float images.
+        values = np.arange(256, dtype=np.float32)
+        levels = np.rint(values[:, None] * 1.65 - values[None, :] * 0.65)
+        work = levels.clip(0, 255).astype(np.uint8)[work, background]
     elif contrast != "none":
         raise ValueError(f"Unknown contrast mode: {contrast}")
 
@@ -266,6 +269,8 @@ def detect_contour_circles(
     minimum_edge_score: float,
     circle_fit_tolerance: float,
     minimum_contour_coverage: float,
+    *,
+    deduplicate: bool = True,
 ) -> list[Circle]:
     """Fit circles to coherent edge contours as a complement to Hough detection."""
 
@@ -317,7 +322,7 @@ def detect_contour_circles(
         if score >= minimum_edge_score:
             candidates.append(Circle(float(x), float(y), float(radius), score))
 
-    return suppress_duplicates(candidates)
+    return suppress_duplicates(candidates) if deduplicate else candidates
 
 
 def suppress_duplicates(circles: list[Circle]) -> list[Circle]:
@@ -364,10 +369,14 @@ def detect_particles(
     circle_fit_tolerance: float = 0.08,
     minimum_contour_coverage: float = 0.30,
 ) -> list[Circle]:
-    if microns_per_px <= 0:
-        raise ValueError("Microns per pixel must be positive.")
-    if min_diameter_um <= 0 or max_diameter_um <= min_diameter_um:
+    if not math.isfinite(microns_per_px) or microns_per_px <= 0:
+        raise ValueError("Microns per pixel must be finite and positive.")
+    if not 0 < min_diameter_um < max_diameter_um < math.inf:
         raise ValueError("Diameter limits are invalid.")
+    # OpenCV accepts signed 32-bit integer radii. Leave room for min_radius + 1.
+    max_radius_px = max_diameter_um / 2 / microns_per_px
+    if max_radius_px > np.iinfo(np.int32).max - 1:
+        raise ValueError("Diameter limits exceed the pixel range for this calibration.")
     if not 0.01 <= sensitivity <= 0.98:
         raise ValueError("Sensitivity must be between 0.01 and 0.98.")
     if not 0 <= edge_threshold_low < edge_threshold_high <= 255:
@@ -388,8 +397,10 @@ def detect_particles(
         gamma=gamma,
     )
     work = cv2.GaussianBlur(work, (5, 5), 1.2)
-    min_radius = max(2, int(round(min_diameter_um / microns_per_px / 2)))
-    max_radius = max(min_radius + 1, int(round(max_diameter_um / microns_per_px / 2)))
+    # OpenCV requires integer radii. Round outward and apply the exact
+    # physical bounds to *fitted* candidates from both passes before ranking.
+    min_radius = max(2, math.floor(min_diameter_um / 2 / microns_per_px))
+    max_radius = max(min_radius + 1, math.ceil(max_radius_px))
     min_dist = max(7, int(round(min_radius * 1.8)))
 
     edges = cv2.Canny(work, edge_threshold_low, edge_threshold_high)
@@ -400,6 +411,7 @@ def detect_particles(
         minimum_edge_score,
         circle_fit_tolerance,
         minimum_contour_coverage,
+        deduplicate=False,
     )
     raw = cv2.HoughCircles(
         work,
@@ -425,7 +437,8 @@ def detect_particles(
         [
             circle
             for circle in candidates
-            if not is_in_annotation_area(circle.x, circle.y, scale_bar_bbox)
+            if min_diameter_um <= circle.diameter_px * microns_per_px <= max_diameter_um
+            and not is_in_annotation_area(circle.x, circle.y, scale_bar_bbox)
         ]
     )
 
@@ -455,11 +468,13 @@ def analyze_image_bytes(image_bytes: bytes | bytearray | memoryview, options: di
     scale_um = float(options.get("scaleUm", 50.0))
     scale_threshold = int(options.get("scaleThreshold", 120))
     scale_px = options.get("scalePx")
-    if scale_um <= 0:
-        raise ValueError("Scale length must be positive.")
-
-    if scale_px is not None and float(scale_px) > 0:
-        microns_per_px = scale_um / float(scale_px)
+    if scale_px is not None:
+        scale_px = float(scale_px)
+        if not math.isfinite(scale_um) or scale_um <= 0:
+            raise ValueError("Scale length must be finite and positive.")
+        if not math.isfinite(scale_px) or scale_px <= 0:
+            raise ValueError("Scale length in pixels must be finite and positive.")
+        microns_per_px = scale_um / scale_px
         scale_bar_bbox = None
     else:
         microns_per_px, scale_bar_bbox = detect_scale_bar(gray, scale_um, scale_threshold)
