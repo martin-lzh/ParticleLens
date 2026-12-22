@@ -1,0 +1,23 @@
+name: Assign owner
+
+# Runs with the default branch's copy of this file and never checks out pull request code.
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    name: Assign owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Assign the repository owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          OWNER: ${{ github.repository_owner }}
+        run: gh api --method POST "repos/$REPOSITORY/issues/$NUMBER/assignees" --raw-field "assignees[]=$OWNER" --silent
